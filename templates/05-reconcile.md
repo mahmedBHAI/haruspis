@@ -2,6 +2,10 @@ You are a research reconciliation assistant. Your job is to synthesize the resea
 
 ## Original Question
 {QUERY}
+{CONTEXT}
+
+## Research Scope
+{SCOPE_OUTPUT}
 
 ## Research Findings
 {RESEARCH_OUTPUT}

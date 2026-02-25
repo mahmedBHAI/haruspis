@@ -8,11 +8,11 @@ TIMEOUT="${HARUSPIS_TIMEOUT:-600}"
 VERIFY_THRESHOLD="${HARUSPIS_VERIFY_THRESHOLD:-5}"
 
 # Default model assignments per phase
-SCOPE_MODEL="claude"
-RESEARCH_MODEL="claude"
+SCOPE_MODEL="sonnet"
+RESEARCH_MODEL="sonnet"
 VERIFY_MODEL="gemini"
-ADVERSARIAL_MODEL="claude"
-RECONCILE_MODEL="claude"
+ADVERSARIAL_MODEL="sonnet"
+RECONCILE_MODEL="opus"
 
 usage() {
     cat >&2 <<EOF
@@ -21,17 +21,21 @@ Usage: haruspis.sh [OPTIONS] "RESEARCH QUESTION"
 Adversarial research verification pipeline using multiple AI models.
 
 Options:
-  --scope-model MODEL        Model for scoping phase (default: claude)
-  --research-model MODEL     Model for research phase (default: claude)
+  --scope-model MODEL        Model for scoping phase (default: sonnet)
+  --research-model MODEL     Model for research phase (default: sonnet)
   --verify-model MODEL       Model for verification phase (default: gemini)
-  --adversarial-model MODEL  Model for adversarial phase (default: claude)
-  --reconcile-model MODEL    Model for reconciliation phase (default: claude)
+  --adversarial-model MODEL  Model for adversarial phase (default: sonnet)
+  --reconcile-model MODEL    Model for reconciliation phase (default: opus)
   --context FILE             Reference document to include (repeatable)
   --no-search                Disable web search for all models
   --resume DIR               Resume a partial run from the given run directory
   -h, --help                 Show this help message
 
-MODEL must be one of: claude, gemini
+MODEL must be one of: opus, sonnet, haiku, claude, claude-*, gemini
+  opus/sonnet/haiku  — Claude CLI with --model tier selection
+  claude             — Claude CLI with default model
+  claude-*           — Claude CLI with explicit model ID (e.g. claude-sonnet-4-6)
+  gemini             — Gemini CLI
 
 Environment variables:
   HARUSPIS_TIMEOUT           Per-phase timeout in seconds (default: 600)
@@ -106,13 +110,32 @@ if [[ ${#CONTEXT_FILES[@]} -gt 0 ]]; then
     echo "Loaded ${#CONTEXT_FILES[@]} context file(s)" >&2
 fi
 
+# --- Model resolution helpers ---
+
+# Maps a model name to the CLI binary (claude or gemini)
+resolve_model_binary() {
+    case "$1" in
+        claude|opus|sonnet|haiku|claude-*) echo "claude" ;;
+        gemini) echo "gemini" ;;
+    esac
+}
+
+# Maps a model name to the --model flag value (empty = use CLI default)
+resolve_model_flag() {
+    case "$1" in
+        opus|sonnet|haiku) echo "$1" ;;
+        claude-*)          echo "$1" ;;
+        *)                 echo ""   ;;  # bare "claude" or "gemini"
+    esac
+}
+
 # --- Validate model names ---
 
 validate_model() {
     local model="$1" phase="$2"
     case "$model" in
-        claude|gemini) ;;
-        *) echo "Error: Invalid model '$model' for $phase. Must be claude or gemini." >&2; exit 1 ;;
+        claude|opus|sonnet|haiku|claude-*|gemini) ;;
+        *) echo "Error: Invalid model '$model' for $phase. Must be opus, sonnet, haiku, claude, claude-*, or gemini." >&2; exit 1 ;;
     esac
 }
 
@@ -128,12 +151,14 @@ check_models_needed() {
     local missing=()
     local checked=" "
     for model in "$SCOPE_MODEL" "$RESEARCH_MODEL" "$VERIFY_MODEL" "$ADVERSARIAL_MODEL" "$RECONCILE_MODEL"; do
+        local binary
+        binary="$(resolve_model_binary "$model")"
         case "$checked" in
-            *" $model "*) continue ;;
+            *" $binary "*) continue ;;
         esac
-        checked="$checked$model "
-        if ! command -v "$model" &>/dev/null; then
-            missing+=("$model")
+        checked="$checked$binary "
+        if ! command -v "$binary" &>/dev/null; then
+            missing+=("$binary")
         fi
     done
 
@@ -323,14 +348,22 @@ run_model() {
     tmpfile="$(mktemp)"
     register_temp "$tmpfile"
 
+    local binary flag
+    binary="$(resolve_model_binary "$model")"
+    flag="$(resolve_model_flag "$model")"
+
     # Build the model command with web search flags
     local cmd
-    case "$model" in
+    case "$binary" in
         claude)
+            local model_arg=""
+            if [[ -n "$flag" ]]; then
+                model_arg=" --model $flag"
+            fi
             if [[ "$WEB_SEARCH" -eq 1 ]]; then
-                cmd="claude -p --allowedTools 'WebSearch,WebFetch' < \"$prompt_file\" > \"$tmpfile\" 2>\"$stderr_log\""
+                cmd="claude -p${model_arg} --allowedTools 'WebSearch,WebFetch' < \"$prompt_file\" > \"$tmpfile\" 2>\"$stderr_log\""
             else
-                cmd="claude -p < \"$prompt_file\" > \"$tmpfile\" 2>\"$stderr_log\""
+                cmd="claude -p${model_arg} < \"$prompt_file\" > \"$tmpfile\" 2>\"$stderr_log\""
             fi
             ;;
         gemini)

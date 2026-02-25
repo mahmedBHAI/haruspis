@@ -2,6 +2,7 @@ You are a deep research assistant. Using the research scope below, conduct thoro
 
 ## Original Question
 {QUERY}
+{CONTEXT}
 
 ## Research Scope
 {SCOPE_OUTPUT}
@@ -14,8 +15,18 @@ You are a deep research assistant. Using the research scope below, conduct thoro
 5. Flag any areas where you are uncertain or where information may be outdated
 
 ## Output Format
-For each sub-question, provide:
+Target 3,000–5,000 words. The Key Claims Summary table is mandatory. For each sub-question, provide:
 - **Finding:** The detailed answer
 - **Confidence:** High / Medium / Low
 - **Basis:** What this finding is based on
 - **Caveats:** Any limitations or uncertainties
+
+## Important — End With a Key Claims Summary
+After your detailed findings, end your output with a condensed summary table:
+
+### Key Claims Summary
+| # | Claim | Confidence | Basis |
+|---|-------|------------|-------|
+| 1 | ... | High/Med/Low | ... |
+
+Keep each row to one sentence. This table is the primary handoff to downstream phases.

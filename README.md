@@ -27,7 +27,27 @@ Each phase defaults to a specific model, but you can override any of them:
   "Your research question here"
 ```
 
-Valid model values: `claude`, `gemini`
+Valid model values: `opus`, `sonnet`, `haiku`, `claude`, `claude-*`, `gemini`
+
+| Value | CLI binary | `--model` flag |
+|-------|-----------|----------------|
+| `opus` | `claude` | `--model opus` |
+| `sonnet` | `claude` | `--model sonnet` |
+| `haiku` | `claude` | `--model haiku` |
+| `claude` | `claude` | *(none — CLI default)* |
+| `claude-*` | `claude` | `--model claude-sonnet-4-6` etc. |
+| `gemini` | `gemini` | *(none)* |
+
+Example with tiered models:
+
+```bash
+# Use Haiku for cheap scoping, Sonnet for research, Opus for final synthesis
+./haruspis.sh \
+  --scope-model haiku \
+  --research-model sonnet \
+  --reconcile-model opus \
+  "Your research question here"
+```
 
 ### Reference documents
 
@@ -79,11 +99,11 @@ HARUSPIS_VERIFY_THRESHOLD=6 ./haruspis.sh "Your question"
 
 | Phase | Default Model | Description |
 |-------|--------------|-------------|
-| 1. Scope | Claude | Breaks the question into sub-questions and defines research boundaries |
-| 2. Research | Claude | Deep research addressing each sub-question with confidence ratings |
+| 1. Scope | Sonnet | Breaks the question into sub-questions and defines research boundaries |
+| 2. Research | Sonnet | Deep research addressing each sub-question with confidence ratings |
 | 3. Verify | Gemini | Fact-checks the research findings claim-by-claim |
-| 4. Adversarial | Claude | Challenges conclusions, finds biases and logical weaknesses |
-| 5. Reconcile | Claude | Synthesizes all perspectives into a final balanced report |
+| 4. Adversarial | Sonnet | Challenges conclusions, finds biases and logical weaknesses |
+| 5. Reconcile | Opus | Synthesizes all perspectives into a final balanced report |
 
 Phases 3 and 4 run **in parallel**. If verification scores below the threshold, phases 2 and 3 re-run before reconciliation.
 
@@ -125,18 +145,18 @@ Tracks per-run metadata:
   "web_search": true,
   "context_files": ["report.pdf"],
   "models": {
-    "scope": "claude",
-    "research": "claude",
+    "scope": "sonnet",
+    "research": "sonnet",
     "verify": "gemini",
-    "adversarial": "claude",
-    "reconcile": "claude"
+    "adversarial": "sonnet",
+    "reconcile": "opus"
   },
   "started_at": "2026-02-13T14:30:00Z",
   "completed_at": "2026-02-13T14:45:00Z",
   "reliability_rating": 7,
   "phases": {
-    "01-scope": { "status": "done", "model": "claude", "duration_seconds": 45, "output_bytes": 4263 },
-    "02-research": { "status": "done", "model": "claude", "duration_seconds": 120, "output_bytes": 9511 }
+    "01-scope": { "status": "done", "model": "sonnet", "duration_seconds": 45, "output_bytes": 4263 },
+    "02-research": { "status": "done", "model": "sonnet", "duration_seconds": 120, "output_bytes": 9511 }
   }
 }
 ```
